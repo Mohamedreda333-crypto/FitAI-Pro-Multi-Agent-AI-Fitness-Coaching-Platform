@@ -1,0 +1,135 @@
+
+services:
+
+  postgres:
+    image: ankane/pgvector:latest
+    container_name: fitness_postgres
+    environment:
+      POSTGRES_DB: fitness_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitness-network
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: fitness_qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - fitness-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: fitness_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - fitness-network
+    restart: unless-stopped
+
+  fastapi:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: fitness_api
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/fitness_db
+      - REDIS_URL=redis://redis:6379/0
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      qdrant:
+        condition: service_started
+    volumes:
+      - ./videos:/app/videos
+      - ./models:/app/models
+    networks:
+      - fitness-network
+    restart: unless-stopped
+
+  celery_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: fitness_celery
+    command: celery -A backend.tasks.celery_tasks.celery_app worker --loglevel=info --concurrency=2
+    env_file: .env
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/fitness_db
+      - REDIS_URL=redis://redis:6379/0
+      - QDRANT_HOST=qdrant
+    depends_on:
+      - redis
+      - postgres
+    volumes:
+      - ./videos:/app/videos
+    networks:
+      - fitness-network
+    restart: unless-stopped
+
+  streamlit:
+      build:
+        context: .
+        dockerfile: Dockerfile.frontend
+      container_name: fitness_ui
+      ports:
+        - "8501:8501"
+      environment:
+        - API_BASE=http://fastapi:8000/api/v1
+        - GROQ_API_KEY=your_key_here
+      depends_on:
+        - fastapi
+      networks:
+        - fitness-network
+      restart: unless-stopped
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: fitness_n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=admin123
+      - WEBHOOK_URL=http://localhost:5678
+      - GENERIC_TIMEZONE=Africa/Cairo
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - fitness-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  qdrant_data:
+  redis_data:
+  n8n_data:
+
+networks:
+  fitness-network:
+    driver: bridge
