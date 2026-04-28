@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+
+# Environments
+.venv/
+env/
+.anaconda/
+.conda/
+
+# Models & Data
+*.h5
+*.pt
+*.pth
+*.ckpt
+*.onnx
+datasets/
+data/
+models/
+videos/
+
+# System
+.gitconfig
+.condarc
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

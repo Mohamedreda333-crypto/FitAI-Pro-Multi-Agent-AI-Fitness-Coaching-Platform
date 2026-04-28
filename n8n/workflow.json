@@ -1,0 +1,110 @@
+{
+  "name": "Weekly Fitness Plan Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "910d2288-e72c-4636-8864-e4f04bc5c114",
+      "name": "Every Monday 9AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -432,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://fastapi:8000/api/v1/generate-plan",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "options": {}
+      },
+      "id": "fe2995a7-d2b8-4a63-a1d9-218b981cebf3",
+      "name": "Generate Weekly Plan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -208,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.SMTP_USER }}",
+        "toEmail": "={{ $json.user_email }}",
+        "subject": "خطة التمرين الأسبوعية 💪",
+        "text": "={{ $json.plan_summary }}",
+        "options": {}
+      },
+      "id": "51764928-f74f-4668-8fe3-5dab49163e1b",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        16,
+        80
+      ],
+      "webhookId": "21ce72a7-3ddb-4cc8-b3c0-bde26679733c",
+      "credentials": {
+        "smtp": {
+          "id": "K7sajMBZEm0F3K5V",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every Monday 9AM": {
+      "main": [
+        [
+          {
+            "node": "Generate Weekly Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Weekly Plan": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "73c9e45f-c0d9-42f6-ac0c-235879cd5f16",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f9a2060c52f9275ba2ba223cec416e3fb3a8f90251312c4cfcdcf0db74577fe6"
+  },
+  "id": "BFkiaut65bLMiO1w",
+  "tags": []
+}

@@ -1,0 +1,25 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# system fonts (اختياري، للعرض)
+RUN apt-get update && apt-get install -y \
+    fonts-noto \
+    fonts-noto-core \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements-frontend.txt .
+RUN pip install --no-cache-dir -r requirements-frontend.txt
+
+# كود الفرونت
+COPY frontend/ ./frontend/
+
+# ✅ الخط العربي — لازم يكون موجود في frontend/fonts/ على جهازك
+COPY frontend/fonts/ /app/fonts/
+
+EXPOSE 8501
+
+CMD ["streamlit", "run", "frontend/app.py", \
+     "--server.port=8501", \
+     "--server.address=0.0.0.0", \
+     "--server.headless=true"]

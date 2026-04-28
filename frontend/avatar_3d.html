@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FitAI Pro - 3D Avatar</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;700;900&display=swap');
+
+  :root {
+    --gold: #FFD700;
+    --gold2: #FFA500;
+    --dark: #0a0a0a;
+    --dark2: #1a1a2e;
+    --accent: #FF6B35;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: transparent;
+    font-family: 'Tajawal', sans-serif;
+    color: white;
+    overflow: hidden;
+    width: 100%;
+    height: 100vh;
+  }
+
+  #canvas-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  canvas { display: block; width: 100% !important; height: 100% !important; }
+
+  /* ── HUD ── */
+  #hud {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    pointer-events: none;
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .hud-badge {
+    background: linear-gradient(135deg, rgba(255,215,0,0.15), rgba(0,0,0,0.5));
+    border: 1px solid rgba(255,215,0,0.4);
+    border-radius: 12px;
+    padding: 6px 14px;
+    font-size: 0.75rem;
+    color: var(--gold);
+    backdrop-filter: blur(8px);
+  }
+
+  /* ── Controls ── */
+  #controls {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    pointer-events: all;
+  }
+
+  .ctrl-btn {
+    background: linear-gradient(135deg, rgba(255,215,0,0.12), rgba(0,0,0,0.6));
+    border: 1px solid rgba(255,215,0,0.35);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--gold);
+    cursor: pointer;
+    transition: all 0.25s ease;
+    backdrop-filter: blur(10px);
+    white-space: nowrap;
+  }
+
+  .ctrl-btn:hover, .ctrl-btn.active {
+    background: linear-gradient(135deg, rgba(255,215,0,0.3), rgba(255,165,0,0.2));
+    border-color: var(--gold);
+    box-shadow: 0 0 18px rgba(255,215,0,0.4);
+    transform: translateY(-2px);
+  }
+
+  /* ── Info Panel ── */
+  #info-panel {
+    position: absolute;
+    top: 50px;
+    right: 12px;
+    background: linear-gradient(135deg, rgba(10,10,10,0.85), rgba(26,26,46,0.85));
+    border: 1px solid rgba(255,215,0,0.25);
+    border-radius: 14px;
+    padding: 12px 14px;
+    width: 130px;
+    backdrop-filter: blur(12px);
+    pointer-events: none;
+  }
+
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 0.7rem;
+  }
+
+  .info-label { color: #888; }
+  .info-val   { color: var(--gold); font-weight: 700; }
+
+  .bmi-bar-wrap {
+    margin-top: 8px;
+    height: 4px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .bmi-bar {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 1s ease;
+  }
+
+  /* ── Exercise Label ── */
+  #exercise-label {
+    position: absolute;
+    top: 50px;
+    left: 12px;
+    background: linear-gradient(135deg, rgba(255,215,0,0.15), rgba(0,0,0,0.7));
+    border: 1px solid rgba(255,215,0,0.3);
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-size: 0.8rem;
+    color: white;
+    backdrop-filter: blur(10px);
+    pointer-events: none;
+    min-width: 100px;
+  }
+
+  #exercise-label .ex-name {
+    color: var(--gold);
+    font-weight: 900;
+    font-size: 0.9rem;
+    margin-bottom: 2px;
+  }
+
+  #exercise-label .ex-reps {
+    color: #aaa;
+    font-size: 0.7rem;
+  }
+
+  /* ── Rep Counter ── */
+  #rep-counter {
+    position: absolute;
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 2.5rem;
+    font-weight: 900;
+    color: var(--gold);
+    text-shadow: 0 0 20px rgba(255,215,0,0.6);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  /* ── Loading ── */
+  #loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--dark);
+    z-index: 100;
+    transition: opacity 0.8s ease;
+  }
+
+  .load-ring {
+    width: 60px; height: 60px;
+    border: 3px solid rgba(255,215,0,0.15);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+    margin-bottom: 16px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .load-text {
+    color: var(--gold);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="load-ring"></div>
+  <div class="load-text">💪 جاري تحميل المدرب...</div>
+</div>
+
+<div id="canvas-container">
+  <canvas id="c"></canvas>
+
+  <!-- HUD Top -->
+  <div id="hud">
+    <div class="hud-badge" id="anim-badge">🏃 وضع الراحة</div>
+    <div class="hud-badge">FitAI Pro · 3D Avatar</div>
+  </div>
+
+  <!-- Info Panel -->
+  <div id="info-panel">
+    <div class="info-row">
+      <span class="info-label">الوزن</span>
+      <span class="info-val" id="iw">75 كجم</span>
+    </div>
+    <div class="info-row">
+      <span class="info-label">الطول</span>
+      <span class="info-val" id="ih">175 سم</span>
+    </div>
+    <div class="info-row">
+      <span class="info-label">BMI</span>
+      <span class="info-val" id="ibmi">24.5</span>
+    </div>
+    <div class="info-row">
+      <span class="info-label">الحالة</span>
+      <span class="info-val" id="icat" style="color:#4CAF50;">طبيعي ✅</span>
+    </div>
+    <div class="bmi-bar-wrap">
+      <div class="bmi-bar" id="bmi-bar" style="width:55%;background:linear-gradient(90deg,#4CAF50,#8BC34A);"></div>
+    </div>
+  </div>
+
+  <!-- Exercise Label -->
+  <div id="exercise-label">
+    <div class="ex-name" id="ex-name">استعداد</div>
+    <div class="ex-reps" id="ex-reps">اختر تمرين</div>
+  </div>
+
+  <!-- Rep Counter -->
+  <div id="rep-counter" id="rep-counter">0</div>
+
+  <!-- Controls -->
+  <div id="controls">
+    <button class="ctrl-btn active" onclick="setAnim('idle')"     >😴 راحة</button>
+    <button class="ctrl-btn"       onclick="setAnim('squat')"     >🏋️ سكوات</button>
+    <button class="ctrl-btn"       onclick="setAnim('pushup')"    >💪 بوش أب</button>
+    <button class="ctrl-btn"       onclick="setAnim('run')"       >🏃 جري</button>
+    <button class="ctrl-btn"       onclick="setAnim('jumpjack')"  >⭐ جمبينج جاك</button>
+    <button class="ctrl-btn"       onclick="setAnim('bicep')"     >💪 بايسبس</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ══════════════════════════════════════════════════════════════
+//  CONFIG — يمكن تغييرها من Streamlit عبر postMessage
+// ══════════════════════════════════════════════════════════════
+let CONFIG = {
+  weight: 75, height: 175, age: 25,
+  goal: 'weight_loss', gender: 'male'
+};
+
+// استقبال بيانات من Streamlit
+window.addEventListener('message', e => {
+  if (e.data && e.data.type === 'fitai_config') {
+    CONFIG = { ...CONFIG, ...e.data.payload };
+    updateInfoPanel();
+    rebuildAvatar();
+  }
+});
+
+// ── Scene Setup ──────────────────────────────────────────────
+const canvas    = document.getElementById('c');
+const renderer  = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
+
+const scene  = new THREE.Scene();
+scene.fog    = new THREE.Fog(0x0a0a0e, 18, 35);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+camera.position.set(0, 2.2, 5.5);
+camera.lookAt(0, 1.5, 0);
+
+// ── Lights ───────────────────────────────────────────────────
+const ambient = new THREE.AmbientLight(0x334466, 0.6);
+scene.add(ambient);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+dirLight.position.set(5, 10, 5);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width  = 1024;
+dirLight.shadow.mapSize.height = 1024;
+scene.add(dirLight);
+
+const goldLight = new THREE.PointLight(0xFFD700, 1.5, 8);
+goldLight.position.set(-2, 3, 2);
+scene.add(goldLight);
+
+const rimLight = new THREE.PointLight(0x4466ff, 0.8, 10);
+rimLight.position.set(3, 2, -3);
+scene.add(rimLight);
+
+// ── Floor ────────────────────────────────────────────────────
+const floorGeo = new THREE.CircleGeometry(3.5, 64);
+const floorMat = new THREE.MeshStandardMaterial({
+  color: 0x111122,
+  roughness: 0.8,
+  metalness: 0.2,
+});
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Gold ring on floor
+const ringGeo = new THREE.RingGeometry(1.4, 1.6, 64);
+const ringMat = new THREE.MeshBasicMaterial({ color: 0xFFD700, side: THREE.DoubleSide, transparent: true, opacity: 0.35 });
+const ring    = new THREE.Mesh(ringGeo, ringMat);
+ring.rotation.x = -Math.PI / 2;
+ring.position.y = 0.01;
+scene.add(ring);
+
+// ── Particle System (background sparkles) ────────────────────
+const PARTICLE_COUNT = 120;
+const pGeom   = new THREE.BufferGeometry();
+const pPos    = new Float32Array(PARTICLE_COUNT * 3);
+const pVel    = [];
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  pPos[i*3]   = (Math.random()-0.5)*12;
+  pPos[i*3+1] = Math.random()*8;
+  pPos[i*3+2] = (Math.random()-0.5)*12;
+  pVel.push({ vx:(Math.random()-.5)*.01, vy: Math.random()*.015+.005, vz:(Math.random()-.5)*.01 });
+}
+pGeom.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const pMat  = new THREE.PointsMaterial({ color:0xFFD700, size:0.06, transparent:true, opacity:0.6 });
+const particles = new THREE.Points(pGeom, pMat);
+scene.add(particles);
+
+// ══════════════════════════════════════════════════════════════
+//  AVATAR BUILD
+// ══════════════════════════════════════════════════════════════
+let avatar = null;
+const BONES = {};
+
+function bmi(w,h){ return w / ((h/100)**2); }
+
+function bodyColor(bmiVal) {
+  if (bmiVal < 18.5) return 0x6EC6FF;   // نحيل - أزرق
+  if (bmiVal < 25)   return 0x4CAF50;   // طبيعي - أخضر
+  if (bmiVal < 30)   return 0xFF9800;   // زيادة - برتقالي
+  return 0xF44336;                        // سمنة - أحمر
+}
+
+function buildAvatar() {
+  if (avatar) { scene.remove(avatar); }
+  avatar = new THREE.Group();
+
+  const bmiVal   = bmi(CONFIG.weight, CONFIG.height);
+  const fatScale = Math.min(Math.max(bmiVal / 22, 0.85), 1.5); // سمك الجسم
+  const skinCol  = bodyColor(bmiVal);
+
+  const mat = (col) => new THREE.MeshStandardMaterial({
+    color: col, roughness: 0.55, metalness: 0.1
+  });
+
+  const skinMat   = mat(0xF4A460);
+  const bodyMat   = mat(skinCol);
+  const pantsMat  = mat(0x1a237e);
+  const shoesMat  = mat(0x212121);
+  const hairMat   = mat(0x3e2723);
+
+  // Helper
+  function capsule(rx, ry, rz, py, parent, material, name) {
+    // Use cylinder + 2 spheres for capsule effect
+    const grp = new THREE.Group();
+
+    const cyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(rx, rx * 0.95, ry, 16),
+      material
+    );
+    cyl.castShadow = true;
+    grp.add(cyl);
+
+    const topCap = new THREE.Mesh(new THREE.SphereGeometry(rx, 16, 8), material);
+    topCap.position.y = ry / 2;
+    topCap.castShadow = true;
+    grp.add(topCap);
+
+    const botCap = new THREE.Mesh(new THREE.SphereGeometry(rx * 0.95, 16, 8), material);
+    botCap.position.y = -ry / 2;
+    botCap.castShadow = true;
+    grp.add(botCap);
+
+    grp.position.y = py;
+    grp.scale.z = rz / rx;
+    if (name) BONES[name] = grp;
+    parent.add(grp);
+    return grp;
+  }
+
+  // ── Torso ────────────────────────────────────────────────
+  const torso = new THREE.Group();
+  torso.position.y = 1.0;
+  avatar.add(torso);
+  BONES.torso = torso;
+
+  // Chest
+  const chest = new THREE.Mesh(
+    new THREE.BoxGeometry(0.52 * fatScale, 0.55, 0.28 * fatScale),
+    bodyMat
+  );
+  chest.castShadow = true;
+  chest.position.y = 0.18;
+  torso.add(chest);
+  BONES.chest = chest;
+
+  // Abdomen
+  const belly = new THREE.Mesh(
+    new THREE.BoxGeometry(0.48 * fatScale, 0.28, 0.26 * fatScale),
+    bodyMat
+  );
+  belly.castShadow = true;
+  belly.position.y = -0.14;
+  torso.add(belly);
+
+  // ── Head ────────────────────────────────────────────────
+  const head = new THREE.Group();
+  head.position.y = 0.60;
+  torso.add(head);
+  BONES.head = head;
+
+  const skull = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 24, 24),
+    skinMat
+  );
+  skull.castShadow = true;
+  skull.position.y = 0.22;
+  head.add(skull);
+
+  // Hair
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.225, 20, 20, 0, Math.PI*2, 0, Math.PI/1.8),
+    hairMat
+  );
+  hair.position.y = 0.26;
+  head.add(hair);
+
+  // Eyes
+  [-0.08, 0.08].forEach(x => {
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(0.03, 12, 12),
+      mat(0x111111)
+    );
+    eye.position.set(x, 0.24, 0.20);
+    head.add(eye);
+
+    // Pupil gleam
+    const gleam = new THREE.Mesh(
+      new THREE.SphereGeometry(0.012, 8, 8),
+      mat(0xffffff)
+    );
+    gleam.position.set(x + 0.01, 0.245, 0.225);
+    head.add(gleam);
+  });
+
+  // Mouth
+  const mouth = new THREE.Mesh(
+    new THREE.TorusGeometry(0.055, 0.012, 8, 16, Math.PI),
+    mat(0xc0392b)
+  );
+  mouth.position.set(0, 0.17, 0.20);
+  mouth.rotation.z = Math.PI;
+  head.add(mouth);
+
+  // Neck
+  const neck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.09, 0.12, 12),
+    skinMat
+  );
+  neck.position.y = 0.485;
+  torso.add(neck);
+
+  // ── Arms ─────────────────────────────────────────────────
+  [-1, 1].forEach(side => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * (0.30 * fatScale + 0.04), 0.32, 0);
+    torso.add(shoulder);
+    BONES[side < 0 ? 'shoulderL' : 'shoulderR'] = shoulder;
+
+    // Upper arm
+    const uarm = capsule(0.075, 0.28, 0.075, -0.14, shoulder, bodyMat,
+                         side < 0 ? 'uarmL' : 'uarmR');
+
+    // Elbow pivot
+    const elbowPivot = new THREE.Group();
+    elbowPivot.position.y = -0.29;
+    shoulder.add(elbowPivot);
+    BONES[side < 0 ? 'elbowL' : 'elbowR'] = elbowPivot;
+
+    // Forearm
+    const farm = capsule(0.065, 0.26, 0.065, -0.13, elbowPivot, skinMat,
+                         side < 0 ? 'farmL' : 'farmR');
+
+    // Hand
+    const hand = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 12, 12),
+      skinMat
+    );
+    hand.position.y = -0.27;
+    elbowPivot.add(hand);
+    BONES[side < 0 ? 'handL' : 'handR'] = hand;
+  });
+
+  // ── Pelvis ───────────────────────────────────────────────
+  const pelvis = new THREE.Group();
+  pelvis.position.y = -0.28;
+  torso.add(pelvis);
+  BONES.pelvis = pelvis;
+
+  const hip = new THREE.Mesh(
+    new THREE.BoxGeometry(0.50 * fatScale, 0.22, 0.24 * fatScale),
+    pantsMat
+  );
+  hip.castShadow = true;
+  pelvis.add(hip);
+
+  // ── Legs ─────────────────────────────────────────────────
+  [-1, 1].forEach(side => {
+    const hipJoint = new THREE.Group();
+    hipJoint.position.set(side * 0.13 * fatScale, -0.12, 0);
+    pelvis.add(hipJoint);
+    BONES[side < 0 ? 'hipL' : 'hipR'] = hipJoint;
+
+    // Thigh
+    capsule(0.09, 0.36, 0.09, -0.18, hipJoint, pantsMat,
+            side < 0 ? 'thighL' : 'thighR');
+
+    // Knee pivot
+    const kneePivot = new THREE.Group();
+    kneePivot.position.y = -0.37;
+    hipJoint.add(kneePivot);
+    BONES[side < 0 ? 'kneeL' : 'kneeR'] = kneePivot;
+
+    // Shin
+    capsule(0.075, 0.34, 0.075, -0.17, kneePivot, skinMat,
+            side < 0 ? 'shinL' : 'shinR');
+
+    // Foot
+    const foot = new THREE.Mesh(
+      new THREE.BoxGeometry(0.10, 0.07, 0.22),
+      shoesMat
+    );
+    foot.position.set(0, -0.37, 0.05);
+    kneePivot.add(foot);
+    BONES[side < 0 ? 'footL' : 'footR'] = foot;
+  });
+
+  scene.add(avatar);
+  return avatar;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  ANIMATIONS
+// ══════════════════════════════════════════════════════════════
+let currentAnim = 'idle';
+let animTime    = 0;
+let repCount    = 0;
+let lastRepPhase = 0;
+
+const ANIM_INFO = {
+  idle:     { name:'😴 استعداد',    reps:'وضع الراحة' },
+  squat:    { name:'🏋️ سكوات',      reps:'×12 تكرار' },
+  pushup:   { name:'💪 بوش أب',      reps:'×10 تكرار' },
+  run:      { name:'🏃 جري مكاني',  reps:'30 ثانية'  },
+  jumpjack: { name:'⭐ جمبينج جاك', reps:'×15 تكرار' },
+  bicep:    { name:'💪 بايسبس كيرل',reps:'×12 تكرار' },
+};
+
+function setAnim(name) {
+  currentAnim = name;
+  animTime    = 0;
+  repCount    = 0;
+
+  // Update UI
+  document.querySelectorAll('.ctrl-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+
+  document.getElementById('ex-name').textContent = ANIM_INFO[name].name;
+  document.getElementById('ex-reps').textContent = ANIM_INFO[name].reps;
+  document.getElementById('anim-badge').textContent = ANIM_INFO[name].name;
+
+  const rc = document.getElementById('rep-counter');
+  rc.style.opacity = (name !== 'idle' && name !== 'run') ? '1' : '0';
+}
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function applyAnim(dt) {
+  animTime += dt;
+  const t = animTime;
+
+  // Reset all rotations
+  if (!BONES.torso) return;
+  BONES.torso.rotation.set(0, 0, 0);
+  BONES.chest.rotation.set(0, 0, 0);
+  BONES.head.rotation.set(0, 0, 0);
+  BONES.pelvis.rotation.set(0, 0, 0);
+  ['shoulderL','shoulderR','elbowL','elbowR',
+   'hipL','hipR','kneeL','kneeR'].forEach(b => {
+    if (BONES[b]) BONES[b].rotation.set(0, 0, 0);
+  });
+
+  if (currentAnim === 'idle') {
+    const breathe = Math.sin(t * 1.2) * 0.02;
+    BONES.chest.scale.set(1, 1 + breathe, 1);
+    BONES.head.rotation.y = Math.sin(t * 0.4) * 0.08;
+    BONES.shoulderL.rotation.z =  0.12 + Math.sin(t * 0.8) * 0.03;
+    BONES.shoulderR.rotation.z = -0.12 - Math.sin(t * 0.8) * 0.03;
+    if (avatar) avatar.position.y = Math.sin(t * 1.5) * 0.015;
+  }
+
+  else if (currentAnim === 'squat') {
+    const phase = (Math.sin(t * 2.2) + 1) / 2;   // 0→1→0
+    const squat = phase * 0.55;
+
+    // Track reps
+    if (phase < 0.05 && lastRepPhase > 0.5) {
+      repCount++;
+      document.getElementById('rep-counter').textContent = repCount;
+    }
+    lastRepPhase = phase;
+
+    if (avatar) avatar.position.y = -squat * 0.38;
+    BONES.torso.rotation.x = squat * 0.35;
+    BONES.hipL.rotation.x  = squat * 1.55;
+    BONES.hipR.rotation.x  = squat * 1.55;
+    BONES.kneeL.rotation.x = -squat * 1.7;
+    BONES.kneeR.rotation.x = -squat * 1.7;
+    BONES.shoulderL.rotation.x = squat * 0.8;
+    BONES.shoulderR.rotation.x = squat * 0.8;
+    BONES.shoulderL.rotation.z =  0.2;
+    BONES.shoulderR.rotation.z = -0.2;
+  }
+
+  else if (currentAnim === 'pushup') {
+    const phase = (Math.sin(t * 2.0) + 1) / 2;
+    if (phase < 0.05 && lastRepPhase > 0.5) { repCount++; document.getElementById('rep-counter').textContent = repCount; }
+    lastRepPhase = phase;
+
+    if (avatar) {
+      avatar.position.y  = -0.85 + phase * 0.25;
+      avatar.rotation.x  = Math.PI / 2 * 0.9;
+    }
+    BONES.hipL.rotation.x  = -Math.PI / 2 * 0.9;
+    BONES.hipR.rotation.x  = -Math.PI / 2 * 0.9;
+    BONES.kneeL.rotation.x = 0;
+    BONES.kneeR.rotation.x = 0;
+    BONES.shoulderL.rotation.x = -1.6 + phase * 0.6;
+    BONES.shoulderR.rotation.x = -1.6 + phase * 0.6;
+    BONES.shoulderL.rotation.z =  0.9;
+    BONES.shoulderR.rotation.z = -0.9;
+    BONES.elbowL.rotation.x = phase * 1.0;
+    BONES.elbowR.rotation.x = phase * 1.0;
+  }
+
+  else if (currentAnim === 'run') {
+    const speed  = 4.5;
+    const stride = Math.sin(t * speed);
+    if (avatar) {
+      avatar.position.y  = Math.abs(Math.sin(t * speed)) * 0.06;
+      avatar.rotation.x  = 0;
+    }
+    BONES.torso.rotation.x = -0.15;
+    BONES.hipL.rotation.x  =  stride * 0.9;
+    BONES.hipR.rotation.x  = -stride * 0.9;
+    BONES.kneeL.rotation.x = clamp(-stride * 1.2, -1.8, 0);
+    BONES.kneeR.rotation.x = clamp( stride * 1.2, -1.8, 0);
+    BONES.shoulderL.rotation.x = -stride * 0.65;
+    BONES.shoulderR.rotation.x =  stride * 0.65;
+    BONES.elbowL.rotation.x = -0.7 - stride * 0.3;
+    BONES.elbowR.rotation.x = -0.7 + stride * 0.3;
+    BONES.torso.rotation.z  = stride * 0.04;
+    BONES.head.rotation.x   = -0.12;
+  }
+
+  else if (currentAnim === 'jumpjack') {
+    const phase = (Math.sin(t * 3.0) + 1) / 2;
+    if (phase < 0.05 && lastRepPhase > 0.5) { repCount++; document.getElementById('rep-counter').textContent = repCount; }
+    lastRepPhase = phase;
+
+    if (avatar) avatar.position.y = phase * 0.22;
+    BONES.shoulderL.rotation.z =  0.15 + phase * 1.4;
+    BONES.shoulderR.rotation.z = -0.15 - phase * 1.4;
+    BONES.hipL.rotation.z =  phase * 0.55;
+    BONES.hipR.rotation.z = -phase * 0.55;
+  }
+
+  else if (currentAnim === 'bicep') {
+    const phaseL = (Math.sin(t * 2.5) + 1) / 2;
+    const phaseR = (Math.sin(t * 2.5 + Math.PI) + 1) / 2;
+    if (phaseL < 0.05 && lastRepPhase > 0.5) { repCount++; document.getElementById('rep-counter').textContent = repCount; }
+    lastRepPhase = phaseL;
+
+    BONES.shoulderL.rotation.z =  0.15;
+    BONES.shoulderR.rotation.z = -0.15;
+    BONES.elbowL.rotation.x = -phaseL * 2.2;
+    BONES.elbowR.rotation.x = -phaseR * 2.2;
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  INFO PANEL
+// ══════════════════════════════════════════════════════════════
+function updateInfoPanel() {
+  const b     = bmi(CONFIG.weight, CONFIG.height);
+  const bmiV  = b.toFixed(1);
+  const cat   = b<18.5 ? ['نحيل 🔵','#2196F3'] : b<25 ? ['طبيعي ✅','#4CAF50'] : b<30 ? ['زيادة 🟡','#FF9800'] : ['سمنة 🔴','#F44336'];
+  const barW  = Math.min(Math.max((b/40)*100, 10), 100);
+  const barCol= cat[1];
+
+  document.getElementById('iw').textContent   = `${CONFIG.weight} كجم`;
+  document.getElementById('ih').textContent   = `${CONFIG.height} سم`;
+  document.getElementById('ibmi').textContent = bmiV;
+  document.getElementById('icat').textContent = cat[0];
+  document.getElementById('icat').style.color = cat[1];
+  document.getElementById('bmi-bar').style.width      = barW + '%';
+  document.getElementById('bmi-bar').style.background = `linear-gradient(90deg,${barCol},${barCol}aa)`;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  RESIZE
+// ══════════════════════════════════════════════════════════════
+function onResize() {
+  const w = canvas.parentElement.clientWidth;
+  const h = canvas.parentElement.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+
+// ══════════════════════════════════════════════════════════════
+//  AUTO-ROTATE
+// ══════════════════════════════════════════════════════════════
+let autoRotate = true;
+
+// ══════════════════════════════════════════════════════════════
+//  RENDER LOOP
+// ══════════════════════════════════════════════════════════════
+let lastTime = performance.now();
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt  = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime  = now;
+
+  // Particles
+  const pos = particles.geometry.attributes.position.array;
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    pos[i*3+1] += pVel[i].vy;
+    pos[i*3]   += pVel[i].vx;
+    pos[i*3+2] += pVel[i].vz;
+    if (pos[i*3+1] > 9) pos[i*3+1] = 0;
+  }
+  particles.geometry.attributes.position.needsUpdate = true;
+
+  // Gold ring pulse
+  ring.material.opacity = 0.2 + Math.sin(lastTime * 0.002) * 0.15;
+
+  // Gold light orbit
+  goldLight.position.x = Math.sin(lastTime * 0.001) * 3;
+  goldLight.position.z = Math.cos(lastTime * 0.001) * 3;
+
+  // Avatar rotation
+  if (autoRotate && avatar && currentAnim === 'idle') {
+    avatar.rotation.y += dt * 0.4;
+  }
+
+  applyAnim(dt);
+  renderer.render(scene, camera);
+}
+
+// ══════════════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════════════
+function rebuildAvatar() {
+  buildAvatar();
+  if (avatar) avatar.rotation.y = Math.PI * 0.1;
+}
+
+// Start
+onResize();
+rebuildAvatar();
+updateInfoPanel();
+animate();
+
+// Hide loader
+setTimeout(() => {
+  const l = document.getElementById('loading');
+  l.style.opacity = '0';
+  setTimeout(() => l.style.display = 'none', 800);
+}, 900);
+</script>
+</body>
+</html>
